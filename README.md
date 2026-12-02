@@ -112,68 +112,109 @@ Laravel for COBOL aims to deliver the familiar Laravel experience:
            GOBACK.
 ```
 
-### Eloquent models
+Route middleware is fluent, if you squint:
 
 ```cobol
-      *> app/Models/USER.cbl
-       IDENTIFICATION DIVISION.
-       PROGRAM-ID. USER-MODEL.
-
-       DATA DIVISION.
-       WORKING-STORAGE SECTION.
-       01  USER-RECORD.
-           05  USER-ID            PIC 9(9).
-           05  USER-NAME          PIC X(60).
-           05  USER-EMAIL         PIC X(120).
-           05  USER-CREATED-AT    PIC X(26).
-
-       PROCEDURE DIVISION.
-           EXEC SQL
-               SELECT ID, NAME, EMAIL, CREATED_AT
-                 INTO :USER-ID, :USER-NAME,
-                      :USER-EMAIL, :USER-CREATED-AT
-                 FROM USERS
-                WHERE ID = :USER-ID
-           END-EXEC.
-           GOBACK.
+      *> routes/API.cbl
+           CALL 'ROUTE-GET' USING BY CONTENT '/api/users/{id}'
+                                  BY CONTENT 'API-USER-CONTROLLER'
+                                  BY CONTENT 'SHOW'.
+           CALL 'ROUTE-MIDDLEWARE' USING BY CONTENT 'AUTH'.
 ```
+
+### Eloquent models
+
+The schema is the copybook, and the copybook is the schema:
+
+```cobol
+      *> app/Models/USER-RECORD.cpy
+       01  USER-RECORD.
+           05  USER-ID                PIC 9(9).
+           05  USER-NAME              PIC X(60).
+           05  USER-EMAIL             PIC X(120).
+           05  USER-CREATED-AT        PIC X(26).
+```
+
+```cobol
+      *> User::find($id)
+           CALL 'USER-MODEL' USING BY CONTENT 'FIND'
+                                   BY REFERENCE MODEL-STATUS
+                                   USER-RECORD
+```
+
+`MODEL-STATUS` is a real VSAM file status: `'00'` is fine, `'23'` is a `ModelNotFoundException`, and `'35'` means you forgot to migrate. The default driver stores data in GnuCOBOL indexed files. The DB2 driver is with an agent.
 
 ### Controllers
 
 ```cobol
       *> app/Http/Controllers/USER-CONTROLLER.cbl
-       IDENTIFICATION DIVISION.
-       PROGRAM-ID. USER-CONTROLLER.
-
-       DATA DIVISION.
-       WORKING-STORAGE SECTION.
-       COPY USER-RECORD.
-
-       LINKAGE SECTION.
-       COPY REQUEST.
-       COPY RESPONSE.
-
        PROCEDURE DIVISION USING REQUEST RESPONSE.
-       SHOW.
-           MOVE REQ-PARAM-ID TO USER-ID
-           CALL 'USER-MODEL' USING USER-RECORD
-           CALL 'VIEW-RENDER' USING BY CONTENT 'users.show'
-                                    BY REFERENCE USER-RECORD
-                                    BY REFERENCE RESPONSE
+      *> PHP has method dispatch. We have EVALUATE.
+       DISPATCH.
+           EVALUATE REQ-ACTION
+               WHEN 'INDEX' PERFORM INDEX-ACTION
+               WHEN 'SHOW'  PERFORM SHOW-ACTION
+               WHEN 'STORE' PERFORM STORE-ACTION
+           END-EVALUATE
            GOBACK.
+
+       SHOW-ACTION.
+           CALL 'REQUEST-INPUT' USING REQUEST BY CONTENT 'id'
+                                      BY REFERENCE WS-ID-IN
+           ...
+           CALL 'VIEW-RENDER' USING BY CONTENT 'users.show'
+                                    BY REFERENCE VIEW-DATA RESPONSE.
 ```
 
 > [!TIP]
-> The PHP equivalent of the code above is about six lines long. We consider this a feature.
+> The PHP equivalent of the full controller is about fifteen lines long. Ours is 188. We consider this a feature.
 
-### Artisan
+### Middleware
+
+Every middleware gets called twice: once `BEFORE` the controller and once `AFTER`, in reverse order. It's an onion, built from a `PERFORM VARYING`.
+
+```cobol
+      *> app/Http/Middleware/MAINFRAME-HEADERS.cbl
+       PROCEDURE DIVISION USING REQUEST RESPONSE MW-CONTROL.
+           IF MW-AFTER
+               CALL 'RESPONSE-HEADER' USING RESPONSE
+                   BY CONTENT 'X-Powered-By: COBOL-85'
+           END-IF
+           GOBACK.
+```
+
+Built in: `AUTH` (RACF-compatible: send `X-RACF-User: IBMUSER`), `VERIFY-CSRF-TOKEN` (`@csrf` works in Blade) and `MAINFRAME-HEADERS`.
+
+### Blade
+
+```html
+<td>{{ USER-NAME }}</td>   <!-- escaped -->
+{!! ROWS !!}               <!-- raw -->
+@csrf
+```
+
+### Errors
+
+`abort()` is called `ABEND`, and the error page shows a storage dump.
+
+| You did                       | You get                     |
+| ----------------------------- | --------------------------- |
+| `GET /users/abc`              | `ABEND S0C7` Data exception |
+| Route a missing controller    | `ABEND S806` Module not found |
+| Forget `@csrf`                | `419` Page expired          |
+
+### Cobtisan
 
 ```bash
-./cobtisan make:controller USER-CONTROLLER
-./cobtisan make:model USER --migration
-./cobtisan migrate
-./cobtisan serve --lpar=PROD1
-./cobtisan queue:work --jcl
+./cobtisan serve                    # docker compose up
+./cobtisan route:list
+./cobtisan make:controller POST     # 58 lines. You're welcome.
+./cobtisan make:middleware LOG-REQUEST
+./cobtisan migrate:fresh --seed     # IEFBR14 says hello
+./cobtisan test
+./cobtisan lint                     # fails past column 72
+./cobtisan inspire
+./cobtisan about
 ```
 
 ## Getting started
@@ -182,8 +223,9 @@ Laravel for COBOL aims to deliver the familiar Laravel experience:
 
 | Component            | Supported                                            |
 | -------------------- | ---------------------------------------------------- |
-| Compiler             | GnuCOBOL 3.2+ or IBM Enterprise COBOL for z/OS 6.4+  |
-| Database             | IBM DB2 (recommended), SQLite (for the brave)        |
+| Runtime              | Docker. The image brings GnuCOBOL 3.1 and lighttpd   |
+| Compiler             | GnuCOBOL 3.1+ (IBM Enterprise COBOL: planned)        |
+| Database             | VSAM-style indexed files. IBM DB2: planned           |
 | Operating system     | z/OS, Linux, Windows, "whatever the bank has"        |
 | Terminal             | Any. IBM 3270 for the authentic experience           |
 | Patience             | Required                                             |
@@ -193,11 +235,16 @@ Laravel for COBOL aims to deliver the familiar Laravel experience:
 ```bash
 git clone https://github.com/<your-org>/laravel-cobol.git my-app
 cd my-app
-./cobtisan key:generate
 ./cobtisan serve
 ```
 
-Your application is now available at `http://localhost:8000` — or at the next scheduled batch window, whichever comes first.
+On first start, the container creates `.env`, generates `APP_KEY`, compiles every program, migrates and seeds. Your application is then available at `http://localhost:8000`, or at the next scheduled batch window, whichever comes first. If port 8000 is taken, set `APP_PORT` in `.env`.
+
+On Windows, run `cobtisan` from Git Bash or WSL.
+
+### How it works
+
+lighttpd hands every request to `public/index.cgi`, which starts the COBOL front controller (`public/INDEX.cbl`). One request is one process: a batch job with better marketing. Every other program is compiled into its own module under `build/` and loaded on `CALL`, so the controller name in a route really is a dynamic `CALL`.
 
 ### Directory structure
 
@@ -206,17 +253,26 @@ my-app/
 ├── app/
 │   ├── Http/
 │   │   ├── Controllers/       # *.cbl
-│   │   └── Middleware/        # *.cbl
-│   ├── Models/                # *.cbl
-│   └── Providers/             # *.cbl
-├── config/                    # *.cpy copybooks
+│   │   ├── Middleware/        # *.cbl
+│   │   └── KERNEL.cbl         # global middleware
+│   └── Models/                # *.cbl and *.cpy copybooks
 ├── database/
-│   └── migrations/            # DB2 DDL, lovingly hand-crafted by an agent
-├── jcl/                       # Job Control Language, for when things get serious
+│   ├── migrations/            # allocates the datasets
+│   └── seeders/
+├── framework/                 # what vendor/laravel would be, in COBOL
+│   ├── copybooks/             # REQUEST, RESPONSE, ROUTES, VIEW-DATA...
+│   └── src/                   # Routing, Http, View, Foundation, Console
+├── public/
+│   ├── INDEX.cbl              # the front controller
+│   └── index.cgi
 ├── resources/
-│   └── views/                 # Blade templates (BMS map support planned)
+│   └── views/                 # *.blade.html (BMS map support planned)
 ├── routes/
-│   └── WEB.cbl
+│   ├── WEB.cbl
+│   └── API.cbl
+├── storage/logs/SYSOUT.log    # one IEF403I line per request
+├── stubs/                     # make:* templates
+├── tests/Feature/             # run with ./cobtisan test
 └── cobtisan
 ```
 
@@ -238,11 +294,15 @@ Laravel for COBOL is currently in **early development**. While some features are
 | Feature                          | Status                |
 | -------------------------------- | --------------------- |
 | This README                      | ✅ Shipped            |
-| Expressive routing               | 🤖 Agent assigned      |
-| Eloquent ORM (DB2)               | 🤖 Agent assigned      |
-| Blade templating                 | 🤖 Agent assigned      |
+| Expressive routing               | ✅ Shipped            |
+| Middleware                       | ✅ Shipped            |
+| Eloquent ORM (VSAM driver)       | ✅ Shipped            |
+| Blade templating (`{{ }}`, `@csrf`) | ✅ Shipped         |
+| RACF-compatible authentication   | ✅ Shipped, loosely   |
+| Eloquent ORM (DB2 driver)        | 🤖 Agent assigned      |
+| `@foreach`, `@if`                | 🤖 Agent assigned      |
+| `make:model`                     | 🤖 Agent assigned      |
 | Queues (as JCL batch jobs)       | 🗓️ Planned             |
-| Authentication & authorization   | 🗓️ Planned             |
 | Livewire for 3270 terminals      | 💭 Under consideration |
 | Understanding the codebase       | 🚫 Not on the roadmap  |
 
