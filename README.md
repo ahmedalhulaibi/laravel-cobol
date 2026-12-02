@@ -232,15 +232,39 @@ Built in: `AUTH` (RACF-compatible: send `X-RACF-User: IBMUSER`), `VERIFY-CSRF-TO
 
 ### Installation
 
-```bash
-git clone https://github.com/<your-org>/laravel-cobol.git my-app
-cd my-app
-./cobtisan serve
-```
+You need Docker (with Docker Compose) and Git. You don't need a COBOL compiler: the image includes one. On Windows, run the commands from Git Bash or WSL.
 
-On first start, the container creates `.env`, generates `APP_KEY`, compiles every program, migrates and seeds. Your application is then available at `http://localhost:8000`, or at the next scheduled batch window, whichever comes first. If port 8000 is taken, set `APP_PORT` in `.env`.
+1. Clone the repository:
 
-On Windows, run `cobtisan` from Git Bash or WSL.
+   ```bash
+   git clone https://github.com/<your-org>/laravel-cobol.git my-app
+   cd my-app
+   ```
+
+2. Optional: if port 8000 is already taken, create `.env` and pick another port:
+
+   ```bash
+   cp .env.example .env
+   # then edit: APP_PORT=8070
+   ```
+
+3. Start the server:
+
+   ```bash
+   ./cobtisan serve
+   ```
+
+   On first start, the container creates `.env` if it doesn't exist, generates `APP_KEY`, compiles every program, migrates and seeds. The first build takes a minute or two.
+
+4. Open `http://localhost:8000` (or the port you set). The app may also be ready at the next scheduled batch window, whichever comes first.
+
+5. Optional: in a second terminal, check that everything works:
+
+   ```bash
+   ./cobtisan test
+   ```
+
+To stop the server, press `Ctrl+C` or run `./cobtisan down`. After changing a `.cbl` file, run `./cobtisan build`. You don't need to restart.
 
 ### How it works
 
