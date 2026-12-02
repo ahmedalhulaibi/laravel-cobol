@@ -17,6 +17,12 @@ if [ -z "${LARAVEL_COBOL_CONTAINER:-}" ]; then
             exec docker compose up --build ;;
         down)
             exec docker compose down ;;
+        benchmark)
+            bench=(docker compose -f benchmarks/docker-compose.yml)
+            status=0
+            "${bench[@]}" up --build --attach bench --abort-on-container-exit --exit-code-from bench || status=$?
+            "${bench[@]}" down
+            exit $status ;;
         *)
             if [ -n "$(docker compose ps -q --status running app 2>/dev/null)" ]; then
                 exec docker compose exec app bash ./cobtisan "$@"
@@ -211,6 +217,7 @@ cmd_list() {
     ${G}serve${N}               Start the development server (Docker, on the host)
     ${G}down${N}                Stop it
     ${G}about${N}               Display basic information about your application
+    ${G}benchmark${N}           Race against Laravel (PHP) on a \$5 VPS budget (on the host)
     ${G}build${N}               Compile all COBOL programs into build/
     ${G}inspire${N}             Display an inspiring quote
     ${G}key:generate${N}        Set the application key

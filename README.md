@@ -1,14 +1,6 @@
 <div align="center">
 
-```
- ██╗      █████╗ ██████╗  █████╗ ██╗   ██╗███████╗██╗
- ██║     ██╔══██╗██╔══██╗██╔══██╗██║   ██║██╔════╝██║
- ██║     ███████║██████╔╝███████║██║   ██║█████╗  ██║
- ██║     ██╔══██║██╔══██╗██╔══██║╚██╗ ██╔╝██╔══╝  ██║
- ███████╗██║  ██║██║  ██║██║  ██║ ╚████╔╝ ███████╗███████╗
- ╚══════╝╚═╝  ╚═╝╚═╝  ╚═╝╚═╝  ╚═╝  ╚═══╝  ╚══════╝╚══════╝
-            ─────────  f o r   C O B O L  ─────────
-```
+<img src="art/logo.svg" alt="Laravel for COBOL" width="620">
 
 ### The COBOL framework for ambitious applications.
 
@@ -30,6 +22,17 @@
 [Performance](#performance) ·
 [Roadmap](#roadmap) ·
 [Contributing](#contributing)
+
+<br><br>
+
+<table>
+<tr><th></th><th>Laravel for COBOL</th><th>Laravel (PHP)</th></tr>
+<tr><td>Requests / sec</td><td>80</td><td>137</td></tr>
+<tr><td>p99 latency</td><td>🏆 <b>~250 ms</b></td><td>~700 ms</td></tr>
+<tr><td>Lines of code per endpoint</td><td>🏆 <b>188</b></td><td>1</td></tr>
+</table>
+
+<sub>Same $5 VPS budget: 1 vCPU, 1 GB RAM. <a href="#performance">Full benchmark</a> · Run it yourself: <code>./cobtisan benchmark</code></sub>
 
 </div>
 
@@ -215,6 +218,7 @@ Built in: `AUTH` (RACF-compatible: send `X-RACF-User: IBMUSER`), `VERIFY-CSRF-TO
 ./cobtisan lint                     # fails past column 72
 ./cobtisan inspire
 ./cobtisan about
+./cobtisan benchmark                # vs. Laravel (PHP), see Performance
 ```
 
 ## Getting started
@@ -307,9 +311,20 @@ Our preliminary benchmarks demonstrate promising results when running a minimal 
 | Setup                                          | Requests / sec | Monthly cost   |
 | ---------------------------------------------- | -------------- | -------------- |
 | Laravel for COBOL on IBM z16                   | Very many      | Please call sales |
-| Laravel (PHP) on a $5 shared VPS               | _Coming soon_  | $5             |
+| Laravel (PHP) on a $5 shared VPS               | See below      | $5             |
 
-We look forward to publishing comparisons against PHP applications running on affordable shared virtual servers.
+Since the mainframe is still with sales, we did the next best thing: we gave both frameworks the same **$5 VPS budget** (1 vCPU, 1 GB RAM, in Docker) and the same two endpoints. Laravel is a stock install in production mode: opcache on, everything cached.
+
+| Endpoint            | Laravel for COBOL | Laravel (PHP) |
+| ------------------- | ----------------: | ------------: |
+| `GET /users/1`      | 80 req/s          | 137 req/s     |
+| `GET /api/users/1`  | 137 req/s         | 158 req/s     |
+| p99 latency         | **~195–300 ms**   | ~570–790 ms   |
+| Lines of code       | 188               | 1             |
+
+PHP is faster on average. COBOL has two to three times better tail latency, while starting a new process for every single request. Sixty years of batch processing teach you consistency.
+
+Run it yourself with `./cobtisan benchmark`. The setup is in [`benchmarks/`](benchmarks/), and each run writes its numbers to `benchmarks/RESULTS.md`. Results vary by machine and by run.
 
 ## Roadmap
 
