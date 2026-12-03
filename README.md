@@ -68,8 +68,9 @@ By combining Laravel's expressive development philosophy with COBOL's enterprise
 | ------------------------ | -------------- | ------------------------------ |
 | First released           | 1995           | **1959**                       |
 | Runs the world's banks   | Occasionally   | **Yes**                        |
-| Uppercase keywords       | Optional       | **Mandatory, and proudly so**  |
+| Uppercase keywords       | Optional       | **Mandatory, AND proudly so**  |
 | Line length              | Unlimited      | **72 columns, as nature intended** |
+| Maximum variable name length | No specified limit | **31 characters ([COBOL 2014](https://superbol.eu/docs/manuals/gnucobol-programmers-guide/en/cobol-fundamentals.html#user-defined-words)). Budget your vowels.** |
 | Lines of code per route  | ~1             | **~40**                        |
 | Context for your AI agent| Limited        | **Abundant**                   |
 
@@ -129,6 +130,12 @@ Route middleware is fluent, if you squint:
                                   BY CONTENT 'SHOW'.
            CALL 'ROUTE-MIDDLEWARE' USING BY CONTENT 'AUTH'.
 ```
+
+#### Request and response schemas
+
+Every route must define its request and response schemas in copybooks, even if the request is empty. Most routes follow `RQ-<VRB>-<OBJ>` for request records and `RS-<VRB>-<OBJ>` for response records. Abbreviate the field names, too. `RQ-GT-ADJ` and `RS-GT-ADJ` fit under the 31-character limit. `ADJ` means adjustment. It also means adjudication, adjusted amount, or adjustment request, depending on who answers the phone. This allows for maximum readability as it can refer to many concepts in as few characters as possible.
+
+Exceptions include batch routes (`B-` prefixes), migrated routes (keep the original names from the 3270 printouts we sent to Iron Mountain in 201x during the modernization project), root routes (omit the object), and routes registered on a Thursday (`RQ` and `RS` become suffixes). When exceptions overlap, follow the convention in the oldest copybook you can find. The length limit still applies.
 
 ### Eloquent models
 
@@ -348,6 +355,7 @@ Laravel for COBOL is currently in **early development**. While some features are
 | `make:model`                     | 🤖 Agent assigned      |
 | Queues (as JCL batch jobs)       | 🗓️ Planned             |
 | Livewire for 3270 terminals      | 💭 Under consideration |
+| Unit testing                     | 🚫 The COBOL is written in stone and hasn't changed in more than 60 years. Writing unit tests would waste tokens. How would we even know the tests work? That's what QA (Alan) is for. |
 | Understanding the codebase       | 🚫 Not on the roadmap  |
 
 ## Agentic development
@@ -367,7 +375,23 @@ We believe that developers should never be limited by their choice of programmin
 
 ## Contributing
 
-Thank you for considering contributing to Laravel for COBOL! Pull requests are welcome, especially those written by humans who can still read COBOL. Please:
+Thank you for considering contributing to Laravel for COBOL! We push this repository to GitHub for convenience. All contributions must go through **Endevor** (see also Endevor-C1, Endevor/MVS, Endevor MVS, AllFusion Endevor Change Manager, CA Endevor, CA Software Change Manager for Mainframe, CA Change Manager for Mainframe, CA Endevor Software Change Manager, CA Endevor SCM, and Endevor Software Change Manager). Use whichever name appears on your change request form.
+
+All change requests must go through our custom Lotus Notes workflow. Open the Change Requests database in Notes and submit a Change Request form. Select the Endevor name from your last approved request. First-time contributors can select `Other`, which requires a document link to a previously approved request.
+
+A scheduled LotusScript agent on the Domino server emails a document link to the approver at 02:00 on weekdays. For an emergency change, tick `Emergency`. The agent adds `URGENT` to the subject at the same 02:00 run.
+
+After submitting the emergency form, call the pager number for Brenda, our VP and Alan's wife, and leave the Notes request number. Then call her home phone and her cell phone. If you still can't reach Brenda, call Alan and ask him to get her on the phone. Keep trying. Only Brenda can approve the emergency form. Until she does, nothing can be fixed.
+
+Once Notes approves the request, reconcile the three records by hand.
+
+1. Copy the Notes reference number into the Endevor package description. Copy the Endevor package ID back into Notes. Save Notes before copying either value again.
+2. Create a change request in ServiceNow. Paste the Notes reference number into the **Short description** and the Endevor package ID into **Work notes**. Save the record and copy its `CHG` number.
+3. Paste the `CHG` number into Notes. Append it to the Endevor package description after the Notes reference number. The audit form reads them in reverse order, so keep a second copy in reverse order in ServiceNow **Work notes**.
+4. Copy the final Endevor package description into a new ServiceNow work note, then paste that work note back into Notes as plain text. Attach a screenshot of the same work note to prove that the plain-text copy came from ServiceNow.
+5. Copy all three numbers into the change request form's reconciliation box. If any number differs from the screenshot, open a new Notes request to correct the old one. Put both Notes reference numbers in ServiceNow so the next person knows which one to copy.
+
+GitHub pull requests are welcome for discussion, especially those written by humans who can still read COBOL.
 
 - Keep code within columns 8–72.
 - Write keywords in UPPERCASE. All of them.
