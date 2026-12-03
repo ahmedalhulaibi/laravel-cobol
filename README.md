@@ -34,7 +34,12 @@
 
 <sub>Same $5 VPS budget: 1 vCPU, 1 GB RAM. <a href="#performance">Full benchmark</a> · Run it yourself: <code>./cobtisan benchmark</code></sub>
 
+🧩 **Part of the movement:** Laravel Smiley is proudly listed in<br>
+**[Laravel for Laravel Ports](https://github.com/pihedy/laravel-for-laravel-ports)**, the collection of Laravel ports nobody asked for.<br>
+<sub>Rust, Go, COBOL, BASIC… and now emoji. Go see the others. 😁</sub>
+
 </div>
+
 
 ---
 
